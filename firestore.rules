@@ -1,0 +1,28 @@
+rules_version = '2';
+// Reglas del proyecto conciliaciones-nummeros.
+// Entra el equipo con su usuario del Panel: el puente crea una "cuenta espejo" con el permiso
+// (nm = es del equipo, rol = admin | operador | lectura), el mismo de CONTROL.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function equipo() { return request.auth != null && request.auth.token.get('nm', false) == true; }
+    function rol() { return request.auth.token.get('rol', ''); }
+    function esEquipo() { return equipo() && rol() in ['admin', 'operador', 'lectura']; }
+    function puedeEditar() { return equipo() && rol() in ['admin', 'operador']; }
+    function esAdmin() { return equipo() && rol() == 'admin'; }
+
+    // CPO semanal (una por semana, id AAAA-SS) con los depósitos de Yango
+    match /cpo/{id} { allow read: if esEquipo(); allow write: if puedeEditar(); }
+    // Costos fijos: abonos de Yango, pagos/gastos y plantilla mensual
+    match /cfIngresos/{id} { allow read: if esEquipo(); allow write: if puedeEditar(); }
+    match /cfEgresos/{id} { allow read: if esEquipo(); allow write: if puedeEditar(); }
+    match /cfPlantilla/{id} { allow read: if esEquipo(); allow write: if puedeEditar(); }
+    // Ajustes (comisión, IVA, monto fijo): solo administrador
+    match /config/{id} { allow read: if esEquipo(); allow write: if esAdmin(); }
+    // Bitácora: se agrega, nunca se edita ni se borra
+    match /bitacora/{id} {
+      allow read: if esEquipo();
+      allow create: if puedeEditar() && request.resource.data.quien == request.auth.token.email;
+      allow update, delete: if false;
+    }
+  }
+}

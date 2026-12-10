@@ -1,0 +1,14 @@
+{
+  "name": "CONCILIACIONES · NUMMEROS",
+  "short_name": "Conciliaciones",
+  "description": "CPO de Yango, pagos a repartidores y rendición de costos fijos de MTG.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F4FAF5",
+  "theme_color": "#F4FAF5",
+  "lang": "es",
+  "icons": [
+    { "src": "marca/iconos/icono-app-principal-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "marca/iconos/icono-app-principal-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
