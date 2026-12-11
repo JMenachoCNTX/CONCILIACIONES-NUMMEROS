@@ -4,12 +4,19 @@
    en la página. La seguridad la dan las reglas (firestore.rules).
    ══════════════════════════════════════════════════════════ */
 window.CONCI = {
-  version: '1',
+  version: '2',
 
   /* Proyecto propio de CONCILIACIONES (CPO, abonos, costos fijos).
      Mientras sea null, el sistema funciona en «solo lectura»: muestra lo que viene de CONTROL
      pero no guarda nada. Se completa al crear el proyecto «conciliaciones-nummeros». */
-  firebaseConci: null,
+  firebaseConci: {
+    apiKey: 'AIzaSyDXokojR_dT8O_d32GVmLz4CRr-Jmchsy8',
+    authDomain: 'conciliaciones-nummeros.firebaseapp.com',
+    projectId: 'conciliaciones-nummeros',
+    storageBucket: 'conciliaciones-nummeros.firebasestorage.app',
+    messagingSenderId: '1025135849473',
+    appId: '1:1025135849473:web:5d1da78e43860be87b9000'
+  },
 
   /* CONTROL (planillas de pago y bitácora) — solo lectura */
   firebaseControl: {

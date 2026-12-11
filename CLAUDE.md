@@ -21,7 +21,7 @@ Tres rendiciones:
 - Sin compilación: HTML/JS plano, Firebase compat 10.12 (gstatic), SheetJS 0.18.5 (cdnjs) para Excel.
 
 ## Dónde se guardan los datos
-- **Propio: `conciliaciones-nummeros`** — `cpo/{AAAA-SS}` (anio, semana, empresa, cpo, fuente `control`|`manual`, `control` = foto del resumen de CONTROL, `abonos[]` {fecha, monto, codigo}, nota),
+- **Propio: `conciliaciones-nummeros`** (creado el 11/12/2026 con info@contaxbolivia.com; Firestore en southamerica-east1; correo/contraseña activado con `firebase deploy --only auth`, porque la consola web pide verificación en 2 pasos) — `cpo/{AAAA-SS}` (anio, semana, empresa, cpo, fuente `control`|`manual`, `control` = foto del resumen de CONTROL, `abonos[]` {fecha, monto, codigo}, nota),
   `cfIngresos`, `cfEgresos` (mes AAAA-MM, concepto, destinatario, cuenta, clasif `fijo`|`variable`|`extraordinario`, estado `presupuestado`|`pagado`, fecha, monto, plantilla),
   `cfPlantilla`, `config/general` (comision, iva, montoFijoMensual, empresas), `bitacora` (no se edita ni borra).
   Mientras `firebaseConci` sea `null` en `config.js`, el sistema queda en **solo lectura** (aviso arriba).
