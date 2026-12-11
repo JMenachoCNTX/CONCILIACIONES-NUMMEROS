@@ -4,7 +4,7 @@
    en la página. La seguridad la dan las reglas (firestore.rules).
    ══════════════════════════════════════════════════════════ */
 window.CONCI = {
-  version: '2',
+  version: '3',
 
   /* Proyecto propio de CONCILIACIONES (CPO, abonos, costos fijos).
      Mientras sea null, el sistema funciona en «solo lectura»: muestra lo que viene de CONTROL

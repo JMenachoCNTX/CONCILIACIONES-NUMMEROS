@@ -41,4 +41,5 @@ Desde el **puente 68 (11/12/2026)** el puente crea la cuenta espejo también en 
 ## Cuidados
 - **Repositorio PÚBLICO:** nada de contraseñas, cuentas de servicio ni datos de clientes.
 - Todo en español; montos en formato boliviano (1.234,56).
-- Pendiente: importar el historial de la hoja «Reporte Central - MTG» (Detalle.Semanal.SRL/UNIP, Flujo.Costos.Fijos, Ingresos.Costos.Fijos).
+- **Importar historial (v3, Ajustes → solo admin):** `js/importar.js` lee el .xlsx descargado de la hoja (Detalle.Semanal.SRL 2025/2026 → `cpo` SRL; Detalle.Semanal.UNIP → `cpo` con id `AAAA-SS-UNIPERSONAL`; Ingresos.Costos.Fijos → `cfIngresos` `hoja-i-N`; Flujo.Costos.Fijos sin «ABONO COSTOS» → `cfEgresos` `hoja-e-N`, mes = mes de la fecha de pago). Id fijos: reimportar reemplaza. `fuente: 'hoja'` (no lo pisa «Traer semanas»). No toca semanas con depósitos registrados en el sistema. Se guarda en lotes (`D.guardarLote`, 1 línea de bitácora).
+- El saldo acumulado del CPO va por empresa. El total del CPO no redondea la comisión antes de dividir (igual que la hoja).

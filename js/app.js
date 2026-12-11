@@ -212,12 +212,12 @@
   /* ══════════ CPO: cálculo de filas ══════════ */
   function filasCpo(docs) {
     var lista = docs.slice().sort(function (a, b) { return (a.anio * 100 + a.semana) - (b.anio * 100 + b.semana); });
-    var saldo = 0;
+    var saldos = {};   // saldo acumulado por empresa
     return lista.map(function (d) {
       var c = D.calcularCpo(Number(d.cpo) || 0, D.config);
       var recibido = D.r2((d.abonos || []).reduce(function (s, a) { return s + (Number(a.monto) || 0); }, 0));
       var dif = recibido ? D.r2(recibido - c.total) : 0;
-      saldo = D.r2(saldo + dif);
+      var emp = d.empresa || 'SRL', saldo = saldos[emp] = D.r2((saldos[emp] || 0) + dif);
       var est = !recibido ? 'sin' : (Math.abs(dif) < 1 ? 'ok' : (dif < 0 ? 'falta' : 'sobra'));
       return { d: d, c: c, recibido: recibido, dif: dif, saldo: saldo, est: est, fechaAbono: (d.abonos || []).map(function (a) { return a.fecha; }).sort().pop() || '' };
     });
@@ -313,7 +313,7 @@
             var e = EST_CPO[f.est];
             return '<tr class="clic" data-id="' + esc(f.d._id) + '"><td><b>Sem ' + f.d.semana + '</b></td><td>' + esc(D.rango(f.d.anio, f.d.semana)) + '</td><td>' + esc(f.d.empresa || '') + '</td>' +
               celdaN(f.c.cpo) + celdaN(f.c.comision) + celdaN(f.c.iva) + celdaN(f.c.total) + celdaN(f.recibido) + '<td>' + esc(fechaCorta(f.fechaAbono)) + '</td>' +
-              celdaN(f.dif, true) + celdaN(f.saldo, true) + '<td>' + chip(e[0], e[1]) + '</td><td>' + (f.d.fuente === 'manual' ? chip('A mano') : chip('CONTROL', 'ok')) + '</td></tr>';
+              celdaN(f.dif, true) + celdaN(f.saldo, true) + '<td>' + chip(e[0], e[1]) + '</td><td>' + (f.d.fuente === 'manual' ? chip('A mano') : f.d.fuente === 'hoja' ? chip('Hoja') : chip('CONTROL', 'ok')) + '</td></tr>';
           }).join('') +
           '<tr class="total"><td colspan="3">Total ' + S.anio + '</td>' + celdaN(t.cpo) + celdaN(t.com) + celdaN(t.iva) + celdaN(t.total) + celdaN(t.rec) + '<td></td>' + celdaN(t.dif, true) + '<td colspan="3"></td></tr>' +
           '</tbody></table>' : vacio('No hay semanas en ' + S.anio, 'Toca «Traer semanas de CONTROL» para cargar el pago a repartidores de cada semana.')) + '</div>' +
@@ -350,9 +350,9 @@
                 prog.innerHTML = '<div class="nm-barra"></div><p class="muted" style="margin-top:6px">Semana ' + s + '…</p>';
                 return D.semanaControl(anio, s).then(function (res) {
                   if (!res.repartidores) { vaciasN++; return; }
-                  var id = D.idSemana(anio, s), ya = porId[id] || {};
+                  var id = D.idCpo(anio, s, emp), ya = porId[id] || {};
                   var datos = { anio: anio, semana: s, orden: anio * 100 + s, control: res, traidoEn: D.hoyISO() };
-                  if (ya.fuente !== 'manual') { datos.cpo = res.total; datos.fuente = 'control'; }
+                  if (ya.fuente !== 'manual' && ya.fuente !== 'hoja') { datos.cpo = res.total; datos.fuente = 'control'; }
                   if (!ya.empresa) datos.empresa = emp;
                   if (!ya.abonos) datos.abonos = [];
                   hechas++;
@@ -402,8 +402,8 @@
           if (!anio || !sem || sem > 53) { aviso('Escribe la gestión y la semana.'); return false; }
           var man = v.querySelector('#eMan'), cpo = leerMonto(val(v, 'eCpo'));
           var datos = { anio: anio, semana: sem, orden: anio * 100 + sem, empresa: val(v, 'eEmp'), cpo: cpo, abonos: abonos, nota: val(v, 'eNota'),
-            fuente: (!r || (man && man.checked) || (r && Math.abs(cpo - r.total) > 0.009)) ? 'manual' : 'control' };
-          return D.guardar('cpo', D.idSemana(anio, sem), datos, 'Actualizó la semana ' + sem + '/' + anio + ' · depósitos ' + bs(abonos.reduce(function (s, a) { return s + a.monto; }, 0))).then(function () { olvidar('cpo'); ir(); });
+            fuente: d.fuente === 'hoja' && Math.abs(cpo - (Number(d.cpo) || 0)) < 0.009 ? 'hoja' : ((!r || (man && man.checked) || (r && Math.abs(cpo - r.total) > 0.009)) ? 'manual' : 'control') };
+          return D.guardar('cpo', nuevo ? D.idCpo(anio, sem, datos.empresa) : d._id, datos, 'Actualizó la semana ' + sem + '/' + anio + ' · depósitos ' + bs(abonos.reduce(function (s, a) { return s + a.monto; }, 0))).then(function () { olvidar('cpo'); ir(); });
         } }].filter(Boolean) : [{ t: 'Cerrar' }]);
     function calc() {
       var c = D.calcularCpo(leerMonto(val(v, 'eCpo')), D.config);
@@ -668,8 +668,13 @@
       '<section class="tarjeta"><h2>Conexión</h2><div class="tabla"><table><tbody>' +
       '<tr><td>Usuario</td><td>' + esc(D.usuario.correo) + ' · ' + esc(D.usuario.rol) + '</td></tr>' +
       '<tr><td>Lee de CONTROL</td><td>' + (D.demo ? 'Demostración' : 'Sí · semanas del Portal y planillas de CONTROL (solo lectura)') + '</td></tr>' +
-      '<tr><td>Base propia</td><td>' + (D.conBase ? chip('Conectada', 'ok') : chip('Sin conectar', 'mal') + ' ' + esc(D.motivoSinBase)) + '</td></tr></tbody></table></div></section>';
+      '<tr><td>Base propia</td><td>' + (D.conBase ? chip('Conectada', 'ok') : chip('Sin conectar', 'mal') + ' ' + esc(D.motivoSinBase)) + '</td></tr></tbody></table></div></section>' +
+      (adm ? '<section class="tarjeta"><h2>Importar historial de la hoja</h2><p class="sub">Trae el historial de «Reporte Central - MTG»: CPO semanal (SRL 2025, SRL 2026 y UNIPERSONAL), abonos de Yango para costos fijos y pagos de costos fijos. ' +
+        'En Google Sheets: <b>Archivo → Descargar → Microsoft Excel (.xlsx)</b>, y elige aquí ese archivo. Puedes importarlo más de una vez: reemplaza lo importado antes, sin duplicar.</p>' +
+        '<input type="file" id="fHoja" accept=".xlsx,.xls" style="max-width:420px"><div id="impRes" style="margin-top:12px"></div></section>' : '');
     if (!adm) pag.querySelectorAll('input').forEach(function (x) { x.disabled = true; });
+    var fh = pag.querySelector('#fHoja');
+    if (fh) fh.onchange = function () { if (fh.files[0]) importarHoja(fh.files[0], pag.querySelector('#impRes')); };
     var b = pag.querySelector('#bGuardar');
     if (b) b.onclick = function () {
       var d = { comision: Number(pag.querySelector('#cCom').value) || 0, iva: Number(pag.querySelector('#cIva').value) || 0, montoFijoMensual: leerMonto(pag.querySelector('#cFijo').value),
@@ -679,6 +684,43 @@
       D.guardar('config', 'general', d, 'Cambió ajustes: comisión ' + d.comision + ' %, IVA ' + d.iva + ' %, fijo ' + bs(d.montoFijoMensual)).then(function () { Object.assign(D.config, d); aviso('Ajustes guardados'); ir(); }, function (e) { aviso(e.message); b.disabled = false; b.textContent = 'Guardar ajustes'; });
     };
   };
+
+  /* Importación de la hoja vieja: muestra el resumen y guarda solo si el usuario confirma */
+  function importarHoja(archivo, caja) {
+    if (!window.XLSX || !window.IMPORTAR) { aviso('La herramienta de Excel todavía está cargando. Intenta en un momento.'); return; }
+    caja.innerHTML = cargando('Leyendo el archivo…');
+    var lector = new FileReader();
+    lector.onload = function () {
+      var r;
+      try { r = IMPORTAR.leerLibro(XLSX.read(new Uint8Array(lector.result), { type: 'array', cellDates: true })); }
+      catch (e) { console.error(e); caja.innerHTML = '<p class="neg">No se pudo leer el archivo. ¿Es el Excel descargado de la hoja?</p>'; return; }
+      traer('cpo').then(function (docs) {
+        var porId = {}; docs.forEach(function (d) { porId[d._id] = d; });
+        // No pisar semanas en las que el equipo ya registró depósitos en este sistema
+        var respetar = r.cpo.filter(function (x) { var y = porId[x.id]; return y && y.fuente !== 'hoja' && (y.abonos || []).length; });
+        var cpo = r.cpo.filter(function (x) { return respetar.indexOf(x) < 0; });
+        caja.innerHTML = '<div class="tabla"><table><thead><tr><th>Pestaña</th><th>Empresa</th><th class="n">Semanas</th><th class="n">CPO (pago a repartidores)</th><th class="n">Depositado</th></tr></thead><tbody>' +
+          r.resumen.map(function (t) { return '<tr><td>' + esc(t.hoja) + '</td><td>' + esc(t.empresa) + '</td><td class="n">' + t.semanas + '</td>' + celdaN(t.cpo) + celdaN(t.recibido) + '</tr>'; }).join('') +
+          '<tr><td>Ingresos.Costos.Fijos</td><td>Abonos de Yango</td><td class="n">' + r.ingresos.length + '</td>' + celdaN(r.totIngresos) + '<td></td></tr>' +
+          '<tr><td>Flujo.Costos.Fijos</td><td>Pagos y gastos</td><td class="n">' + r.egresos.length + '</td>' + celdaN(r.totEgresos) + '<td></td></tr></tbody></table></div>' +
+          (respetar.length ? '<p class="muted">No se tocan ' + respetar.length + ' semana(s) que ya tienen depósitos registrados aquí: ' + esc(respetar.map(function (x) { return x.id; }).join(', ')) + '.</p>' : '') +
+          (r.faltan.length ? '<p class="neg">No encontré: ' + esc(r.faltan.join(', ')) + '.</p>' : '') +
+          (r.problemas.length ? '<p class="neg">' + r.problemas.map(esc).join('<br>') + '</p>' : '') +
+          '<p class="muted">Revisa que los totales coincidan con la hoja. Lo raro de la hoja (fechas o montos escritos mal) queda en la nota de cada semana.</p>' +
+          '<div style="margin-top:10px"><button class="btn" id="bImp">Importar ' + (cpo.length + r.ingresos.length + r.egresos.length) + ' registros</button></div><div id="impProg" style="margin-top:8px"></div>';
+        caja.querySelector('#bImp').onclick = function () {
+          var b = this, prog = caja.querySelector('#impProg'); b.disabled = true; b.innerHTML = anillo() + 'Importando';
+          function av(t) { return function (n, de) { prog.innerHTML = '<p class="muted">' + t + ': ' + n + ' de ' + de + '</p>'; }; }
+          D.guardarLote('cpo', cpo, 'Importó de la hoja ' + cpo.length + ' semanas de CPO', av('CPO semanal'))
+            .then(function () { return D.guardarLote('cfIngresos', r.ingresos, 'Importó de la hoja ' + r.ingresos.length + ' abonos de costos fijos · ' + bs(r.totIngresos), av('Abonos de Yango')); })
+            .then(function () { return D.guardarLote('cfEgresos', r.egresos, 'Importó de la hoja ' + r.egresos.length + ' pagos de costos fijos · ' + bs(r.totEgresos), av('Pagos y gastos')); })
+            .then(function () { olvidar('cpo', 'cfIngresos', 'cfEgresos'); prog.innerHTML = ''; b.innerHTML = 'Importado ✓'; aviso('Historial importado'); },
+              function (e) { console.error(e); aviso('Se cortó la importación: ' + e.message + '. Puedes volver a intentarlo: no duplica.'); b.disabled = false; b.textContent = 'Reintentar'; });
+        };
+      });
+    };
+    lector.readAsArrayBuffer(archivo);
+  }
 
   /* ── Bitácora ── */
   VISTAS.bitacora = function (pag) {

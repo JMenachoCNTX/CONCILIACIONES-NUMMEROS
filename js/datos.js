@@ -41,6 +41,8 @@
     return dm(l) + ' al ' + dm(dmn) + '/' + dmn.getUTCFullYear();
   };
   D.idSemana = function (anio, sem) { return anio + '-' + ('0' + sem).slice(-2); };
+  /* SRL usa AAAA-SS; otra empresa en la misma semana, AAAA-SS-EMPRESA (la hoja vieja tenía SRL y UNIPERSONAL a la vez) */
+  D.idCpo = function (anio, sem, emp) { return D.idSemana(anio, sem) + (emp && emp !== 'SRL' ? '-' + emp : ''); };
   /* Mes de un ISO yyyy-mm-dd → yyyy-mm */
   D.mesDe = function (iso) { return String(iso || '').slice(0, 7); };
   D.nombreMes = function (ym) { var p = String(ym).split('-'); return p.length < 2 ? ym : MESES[Number(p[1]) - 1] + ' ' + p[0]; };
@@ -52,9 +54,9 @@
      Ejemplo real SEM 52: 356.202,19 + 21.372,13 + 56.419,15 = 433.993,47 */
   D.calcularCpo = function (cpo, cfg) {
     cfg = cfg || D.config;
-    var com = r2(cpo * (Number(cfg.comision) || 0) / 100);
+    var comExacta = cpo * (Number(cfg.comision) || 0) / 100, com = r2(comExacta);
     var t = Number(cfg.iva) || 0;
-    var total = t < 100 ? r2((cpo + com) / (1 - t / 100)) : 0;
+    var total = t < 100 ? r2((cpo + comExacta) / (1 - t / 100)) : 0;   // igual que la hoja: sin redondear la comisión antes
     return { cpo: r2(cpo), comision: com, iva: r2(total - cpo - com), total: total };
   };
 
@@ -176,6 +178,20 @@
     if (!D.puedeEditar()) return Promise.reject(new Error('Sin permiso.'));
     var p = demo ? Promise.resolve(DEMO.borrar(col, id)) : db.conci.collection(col).doc(id).delete();
     return p.then(function () { return D.bitacora(detalle || ('Borró ' + col + ' ' + id)); });
+  };
+  /* Guarda muchos documentos de una vez (importación). items = [{id, datos}]. Una sola línea en la bitácora. */
+  D.guardarLote = function (col, items, detalle, avance) {
+    if (!D.puedeEditar()) return Promise.reject(new Error('Sin permiso para guardar.'));
+    if (demo) { items.forEach(function (it) { DEMO.guardar(col, it.id, Object.assign({}, it.datos, sello())); }); return D.bitacora(detalle); }
+    var grupos = []; for (var i = 0; i < items.length; i += 400) grupos.push(items.slice(i, i + 400));
+    var hechos = 0;
+    return grupos.reduce(function (p, g) {
+      return p.then(function () {
+        var b = db.conci.batch();
+        g.forEach(function (it) { b.set(db.conci.collection(col).doc(it.id), Object.assign({}, it.datos, sello()), { merge: true }); });
+        return b.commit().then(function () { hechos += g.length; if (avance) avance(hechos, items.length); });
+      });
+    }, Promise.resolve()).then(function () { return D.bitacora(detalle); });
   };
   D.bitacora = function (accion) {
     var x = { accion: String(accion).slice(0, 400), quien: D.usuario ? D.usuario.correo : '', cuando: demo ? new Date() : firebase.firestore.FieldValue.serverTimestamp() };
