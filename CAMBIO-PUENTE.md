@@ -1,6 +1,6 @@
 # Cambio pendiente en el puente del Panel (PASARELA.gs)
 
-**Estado:** sin aplicar. Necesita el «sí» de Jhonny porque el puente está en uso (CONTROL, Panel, Portal).
+**Estado:** aplicado el 11/12/2026 con el «sí» de Jhonny (puente versión 68, misma URL /exec). Respaldo: `NUMMEROS_CRM/respaldo-puente-67-2026-12-11.gs`.
 
 ## Qué
 En `NUMMEROS_CRM/PASARELA.gs`, línea `var CTRL_PROYECTOS = ["control--nummeros", "portal-nummeros"];`

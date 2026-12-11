@@ -31,7 +31,7 @@ Tres rendiciones:
 ## Cómo se entra
 Igual que CONTROL: correo y contraseña del **Panel**; el puente (`admin_ctrl_sesion` de `NUMMEROS_CRM/PASARELA.gs`) entrega la llave
 de las cuentas espejo. Mismo permiso que CONTROL (Panel → Usuarios → columna CONTROL).
-**Pendiente:** agregar `"conciliaciones-nummeros"` a `CTRL_PROYECTOS` del puente (ver `CAMBIO-PUENTE.md`). Sin eso se entra y se ve CONTROL, pero no se guarda.
+Desde el **puente 68 (11/12/2026)** el puente crea la cuenta espejo también en `conciliaciones-nummeros` (`CTRL_PROYECTOS_OPC`, dentro de `try`). Detalle en `CAMBIO-PUENTE.md`.
 
 ## Cómo se publica
 - GitHub Pages desde `main` (raíz): https://jmenachocntx.github.io/CONCILIACIONES-NUMMEROS/ (falta dominio propio).
